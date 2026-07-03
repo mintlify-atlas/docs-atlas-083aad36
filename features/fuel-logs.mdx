@@ -1,0 +1,127 @@
+---
+title: "Log Vehicle Fuel Fill-Ups with AutoLog"
+sidebarTitle: "Fuel Logs"
+description: "Record every gas station visit with odometer, volume, and cost. AutoLog normalizes all inputs to kilometers and MXN for consistent analytics."
+---
+
+Fuel logs are the core data source of AutoLog. Every time you fill up, you record the date, current odometer reading, fuel volume pumped, and total cost paid. AutoLog accepts both imperial (miles, US gallons) and metric (kilometers, liters) inputs, as well as costs in USD or MXN — then normalizes everything to kilometers and Mexican Pesos so that your analytics remain consistent regardless of where or how you filled up.
+
+## How Normalization Works
+
+When a fuel log is created, AutoLog inspects three boolean flags in the request and converts the raw input values into their normalized counterparts before persisting to the database.
+
+<Steps>
+  <Step title="Odometer normalization">
+    If `IsOdometerInMiles` is `true`, the submitted `CurrentOdometer` value is multiplied by **1.60934** to produce the internal kilometer value used for distance calculations. If `false`, the value is stored as-is in kilometers.
+  </Step>
+  <Step title="Volume normalization">
+    If `IsVolumeInGallons` is `true`, the submitted `InputVolume` is multiplied by **3.78541** to calculate `VolumeLiters`, and the original gallon figure is preserved in `OriginalVolumeGallons`. If `false`, `InputVolume` is stored directly as `VolumeLiters`.
+  </Step>
+  <Step title="Currency normalization">
+    If `IsPaidInUsd` is `true`, an `AppliedExchangeRate` **must** be provided. The submitted `InputCost` is multiplied by `AppliedExchangeRate` to produce `TotalCostMxn`, and the original USD amount is preserved in `OriginalCostUsd`. If `false`, `InputCost` is stored directly as `TotalCostMxn`.
+  </Step>
+  <Step title="Distance calculation">
+    `DistanceTraveledKm` is not entered by the user. When a new log is saved, AutoLog retrieves the **previous** fill-up for the same vehicle and calculates the distance driven as the difference between the two normalized odometer readings. The result is written back to the previous log record.
+  </Step>
+</Steps>
+
+## CreateFuelLogRequest Fields
+
+The following fields are accepted when creating or updating a fuel log entry.
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `vehicleId` | `int` | Yes | — | ID of the vehicle being filled up |
+| `fillUpDate` | `DateTime` | Yes | — | Date and time of the fill-up (UTC recommended) |
+| `isOdometerInMiles` | `bool` | Yes | — | `true` if the odometer reading is in miles |
+| `currentOdometer` | `decimal` | Yes | ≥ 0 | Raw odometer reading at fill-up time |
+| `isVolumeInGallons` | `bool` | Yes | — | `true` if the fuel volume is in US gallons |
+| `inputVolume` | `decimal` | Yes | 0.1 – 1000 | Fuel volume added in the native unit |
+| `isPaidInUsd` | `bool` | Yes | — | `true` if the cost was paid in USD |
+| `inputCost` | `decimal` | Yes | ≥ 0 | Total amount paid in the native currency |
+| `appliedExchangeRate` | `decimal?` | Conditional | — | Required when `isPaidInUsd` is `true` |
+| `isFullTank` | `bool` | Yes | — | `true` if the tank was filled to capacity |
+| `notes` | `string?` | No | ≤ 500 chars | Optional free-text notes about the fill-up |
+
+## FuelLogResponse Fields
+
+The response object returned after creating or fetching a fuel log contains only normalized values suitable for display and analytics.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `int` | Unique fuel log identifier |
+| `vehicleId` | `int` | The vehicle this log belongs to |
+| `fillUpDate` | `DateTime` | Date and time of the fill-up (UTC) |
+| `distanceTraveledKm` | `decimal` | Kilometers driven since the previous fill-up |
+| `volumeLiters` | `decimal` | Fuel volume in liters (normalized) |
+| `totalCostMxn` | `decimal` | Total cost in Mexican Pesos (normalized) |
+| `odometerKm` | `decimal` | Odometer reading converted to kilometers |
+| `isFullTank` | `bool` | Whether the tank was topped off |
+
+<Tip>
+  Use the [Exchange Rates](/features/exchange-rates) feature to maintain an up-to-date catalog of daily USD/MXN rates. When logging a fill-up paid in USD, look up the rate for that day and pass it as `appliedExchangeRate` to ensure accurate MXN conversion in your spending analytics.
+</Tip>
+
+## Example Request
+
+```json
+{
+  "vehicleId": 3,
+  "fillUpDate": "2025-06-15T10:30:00Z",
+  "isOdometerInMiles": false,
+  "currentOdometer": 54320.5,
+  "isVolumeInGallons": false,
+  "inputVolume": 42.5,
+  "isPaidInUsd": false,
+  "inputCost": 985.00,
+  "appliedExchangeRate": null,
+  "isFullTank": true,
+  "notes": "Highway fill-up, PEMEX station km 142"
+}
+```
+
+For a fill-up paid in USD with imperial units:
+
+```json
+{
+  "vehicleId": 3,
+  "fillUpDate": "2025-06-20T18:00:00Z",
+  "isOdometerInMiles": true,
+  "currentOdometer": 33740.0,
+  "isVolumeInGallons": true,
+  "inputVolume": 12.3,
+  "isPaidInUsd": true,
+  "inputCost": 51.40,
+  "appliedExchangeRate": 17.2500,
+  "isFullTank": true,
+  "notes": "Cross-border fill-up, Laredo TX"
+}
+```
+
+## API Endpoints
+
+<CardGroup cols={2}>
+  <Card title="GET /api/fuellogs/vehicle/{vehicleId}" icon="list">
+    Returns all fuel log entries for a specific vehicle, ordered by date.
+  </Card>
+  <Card title="POST /api/fuellogs" icon="plus">
+    Creates a new fuel log entry. Returns `201 Created` with the saved record.
+  </Card>
+  <Card title="PUT /api/fuellogs/{id}" icon="pen">
+    Updates metadata on an existing log (date, full tank flag, notes). Returns `204 No Content`.
+  </Card>
+  <Card title="DELETE /api/fuellogs/{id}" icon="trash">
+    Deletes a fuel log by ID. Returns `204 No Content`.
+  </Card>
+</CardGroup>
+
+### Quick Reference
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/fuellogs/vehicle/{vehicleId}` | List all logs for a vehicle |
+| `POST` | `/api/fuellogs` | Create a new fuel log |
+| `PUT` | `/api/fuellogs/{id}` | Update an existing fuel log |
+| `DELETE` | `/api/fuellogs/{id}` | Delete a fuel log |
+
+[Fuel Log API Reference](/api/fuel-logs)

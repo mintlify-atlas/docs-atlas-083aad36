@@ -1,0 +1,111 @@
+---
+title: "Authentication in AutoLog: Registration and Login"
+sidebarTitle: "Overview"
+description: "AutoLog uses JWT-based authentication. Register a user account, log in to receive tokens, and include the access token on all protected requests."
+---
+
+AutoLog secures all resource endpoints with JWT Bearer authentication. Users register with a valid email address, a full name, and a password; a successful login returns a short-lived access token alongside a long-lived refresh token. Every subsequent request to a protected endpoint must carry the access token in the `Authorization` header, and a dedicated refresh endpoint lets clients silently rotate both tokens before the access token expires.
+
+## Authentication Flow
+
+<Steps>
+  <Step title="Register a new account">
+    Send a `POST` request to `/api/auth/register` with a JSON body containing `email`, `fullName`, and `password`. A successful response returns HTTP `200` with a confirmation message — no tokens are issued at this stage.
+
+    ```json
+    {
+      "email": "user@example.com",
+      "fullName": "Jane Doe",
+      "password": "YourSecurePassword123!"
+    }
+    ```
+
+    Validation rules enforced by the API:
+    - `email` — required, must be a valid e-mail address; duplicate emails are rejected
+    - `fullName` — required string
+    - `password` — required, minimum 6 characters
+  </Step>
+
+  <Step title="Log in to receive tokens">
+    Send a `POST` request to `/api/auth/login` with `email` and `password`. On success the server responds with an `accessToken` and a `refreshToken`.
+
+    **Request body:**
+
+    ```json
+    {
+      "email": "user@example.com",
+      "password": "YourSecurePassword123!"
+    }
+    ```
+
+    **Response body (`TokenResponseDto`):**
+
+    ```json
+    {
+      "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "refreshToken": "r8Xv2mKp9T1cQzLwYnDjAeHgBsFuOiNb..."
+    }
+    ```
+
+    Store the `refreshToken` securely (e.g., an `HttpOnly` cookie or secure storage). The `accessToken` is a signed JWT that encodes the user's identity and expires after 15 minutes by default.
+  </Step>
+
+  <Step title="Authorize API requests">
+    Include the `accessToken` in the `Authorization` header of every request to a protected endpoint:
+
+    ```bash
+    Authorization: Bearer <accessToken>
+    ```
+
+    The middleware validates the token's signature, issuer, audience, and lifetime on every request. Requests that omit the header or supply an invalid/expired token receive HTTP `401 Unauthorized`.
+  </Step>
+
+  <Step title="Refresh tokens when the access token expires">
+    When the access token expires, send both tokens to `/api/auth/refresh`. The server validates the expired access token's signature and claims, verifies the refresh token against the database, and returns a brand new pair of tokens. The old refresh token is immediately invalidated.
+
+    **Request body:**
+
+    ```json
+    {
+      "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "refreshToken": "r8Xv2mKp9T1cQzLwYnDjAeHgBsFuOiNb..."
+    }
+    ```
+
+    **Response body:**
+
+    ```json
+    {
+      "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...<new>",
+      "refreshToken": "kP3mQx7zTwJvYsNcReLdBfHgAiOuDnXp...<new>"
+    }
+    ```
+  </Step>
+</Steps>
+
+## Endpoint Summary
+
+<CardGroup cols={3}>
+  <Card title="POST /api/auth/register" icon="user-plus">
+    Creates a new user account. Passwords are hashed with BCrypt before storage. Returns `200 OK` on success; `400` if the email is already in use.
+  </Card>
+  <Card title="POST /api/auth/login" icon="key">
+    Validates credentials against the stored BCrypt hash and issues a `TokenResponseDto` containing both an access token and a refresh token.
+  </Card>
+  <Card title="POST /api/auth/refresh" icon="rotate">
+    Accepts an expired access token plus a valid refresh token. Returns a freshly rotated `TokenResponseDto`; the old refresh token is invalidated immediately.
+  </Card>
+</CardGroup>
+
+<Warning>
+  All API endpoints **except** `/api/auth/register` and `/api/auth/login` require a valid `Authorization: Bearer <accessToken>` header. Requests without this header are rejected with HTTP `401 Unauthorized`.
+</Warning>
+
+<Note>
+  Access tokens expire **15 minutes** after issuance by default. This lifetime is configurable via the `JwtSettings:ExpiryMinutes` key in `appsettings.json` (or the corresponding environment variable). See [JWT Configuration](/auth/jwt) for the full settings reference.
+</Note>
+
+## Related Pages
+
+- [Auth API Endpoints](/api/auth) — full API reference for all three auth endpoints including request/response schemas and error codes
+- [JWT Configuration](/auth/jwt) — configure the JWT secret, issuer, audience, and token lifetimes

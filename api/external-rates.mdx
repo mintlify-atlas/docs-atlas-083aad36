@@ -1,0 +1,79 @@
+---
+title: "External Rates API — Fetch Live USD/MXN from DOF"
+sidebarTitle: "External Rates"
+description: "GET /api/externalrates/dof/{date} fetches the official USD/MXN exchange rate from Mexico's Diario Oficial de la Federación (DOF/SEGOB) for a given date."
+---
+
+The External Rates API is a thin proxy that reaches out to Mexico's **SIDOF/SEGOB** service — the digital platform of the *Diario Oficial de la Federación* — and returns the official USD/MXN exchange rate published for a given date. The frontend uses this endpoint to pre-fill the exchange rate field when a user is creating or editing a fuel log, removing the need to look up the rate manually. A valid `Authorization: Bearer` token is required.
+
+<Note>
+  The DOF publishes official exchange rates on **business days only**. Rates are not published on weekends or public holidays in Mexico. Querying one of those dates returns `204 No Content` — the frontend should detect this and prompt the user to enter the rate manually or select the nearest available business day.
+</Note>
+
+---
+
+## GET /api/externalrates/dof/{date}
+
+**`GET`** `/api/externalrates/dof/{date}`
+
+Queries the SIDOF/SEGOB external service for the official USD-to-MXN exchange rate on the specified date. Returns the rate if one was published, or `204 No Content` if the DOF did not publish a rate for that day (weekends, public holidays, or dates before the service's data window).
+
+<Warning>
+  This endpoint makes a live HTTP call to the SEGOB/DOF external API. Response times may be higher than internal endpoints and are subject to the availability of the upstream service. AutoLog does not cache external rate responses.
+</Warning>
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Path parameters
+
+<ParamField path="date" type="string (DateTime, YYYY-MM-DD)" required>
+  The date for which to retrieve the official exchange rate, formatted as `YYYY-MM-DD`. Example: `2024-06-14`.
+</ParamField>
+
+### Response fields
+
+When a rate is available (`200 OK`):
+
+<ResponseField name="rateValue" type="number (decimal)">
+  The official USD-to-MXN exchange rate published by the DOF for the requested date. Example: `17.3512`.
+</ResponseField>
+
+When no rate is available for the date, the response is `204 No Content` with an empty body.
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `200 OK` | DOF published a rate for the requested date. `rateValue` is returned in the body. |
+| `204 No Content` | The DOF has no rate for this date (weekend, public holiday, or out-of-range date). |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+
+### Example — business day (rate available)
+
+```bash
+curl -X GET https://api.autolog.app/api/externalrates/dof/2024-06-14 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "rateValue": 17.3512
+}
+```
+
+### Example — weekend (no rate published)
+
+```bash
+curl -X GET https://api.autolog.app/api/externalrates/dof/2024-06-15 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```
+HTTP/1.1 204 No Content
+```
+
+<Tip>
+  When you receive a `204`, consider calling the endpoint for the preceding Friday or using the most recent exchange rate stored in `GET /api/exchangerates` as a fallback. The user should always be given the opportunity to confirm or override the rate before saving a fill-up.
+</Tip>

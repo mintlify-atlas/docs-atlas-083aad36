@@ -1,0 +1,104 @@
+{
+  "projectType": "saas",
+  "projectName": "AutoLog",
+  "projectDescription": "AutoLog is a full-stack vehicle fuel tracking web application that logs fill-up records, manages USD/MXN exchange rates, and visualizes fuel efficiency and spending trends.",
+  "theme": "luma",
+  "primaryColor": "#6421e6",
+  "lightColor": "#b48cf4",
+  "darkColor": "#e2dae9",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/docker",
+              "deployment/configuration",
+              "deployment/nginx"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/vehicles",
+              "features/fuel-logs",
+              "features/exchange-rates",
+              "features/dashboard"
+            ]
+          },
+          {
+            "group": "Authentication",
+            "pages": [
+              "auth/overview",
+              "auth/jwt"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/auth",
+              "api/vehicles",
+              "api/fuel-logs",
+              "api/exchange-rates",
+              "api/dashboard",
+              "api/external-rates"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Fuel fill-up logging with support for miles/km and gallons/liters",
+    "USD/MXN exchange rate management and historical tracking",
+    "Dashboard with fuel efficiency history and monthly spending analytics",
+    "JWT-based authentication with access and refresh token support",
+    "Multi-vehicle management per user account",
+    "DOF (Diario Oficial de la Federación) integration for live USD/MXN rates",
+    "Fully containerized deployment with Docker and Nginx reverse proxy",
+    "Modular monolith backend following Domain-Driven Design (DDD) principles"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/register",
+    "POST /api/auth/login",
+    "POST /api/auth/refresh",
+    "GET /api/vehicles",
+    "GET /api/vehicles/{id}",
+    "POST /api/vehicles",
+    "PUT /api/vehicles/{id}",
+    "DELETE /api/vehicles/{id}",
+    "GET /api/fuellogs/vehicle/{vehicleId}",
+    "POST /api/fuellogs",
+    "PUT /api/fuellogs/{id}",
+    "DELETE /api/fuellogs/{id}",
+    "GET /api/exchangerates",
+    "GET /api/exchangerates/date/{date}",
+    "POST /api/exchangerates",
+    "PUT /api/exchangerates/{id}",
+    "DELETE /api/exchangerates/{id}",
+    "GET /api/dashboard/summary",
+    "GET /api/externalrates/dof/{date}"
+  ]
+}

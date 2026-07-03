@@ -1,0 +1,393 @@
+---
+title: "Vehicles API — Manage User Vehicles in AutoLog"
+sidebarTitle: "Vehicles"
+description: "CRUD endpoints for vehicles: GET /api/vehicles, POST /api/vehicles, PUT /api/vehicles/{id}, DELETE /api/vehicles/{id}. All require Bearer auth."
+---
+
+The Vehicles API lets authenticated users manage the vehicles they track in AutoLog. Each vehicle record captures the physical attributes of the car — make, model, year, engine configuration, and fuel type — that AutoLog uses when computing fuel efficiency metrics. All five endpoints on this controller require a valid `Authorization: Bearer` token issued by `POST /api/auth/login`.
+
+<Note>
+  The `userId` is never accepted as a request parameter. AutoLog extracts it securely from the JWT `NameIdentifier` claim so that users can only ever read or modify their own vehicles.
+</Note>
+
+---
+
+## GET /api/vehicles
+
+**`GET`** `/api/vehicles`
+
+Returns every vehicle that belongs to the currently authenticated user. An empty array is returned when the user has no vehicles yet.
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Response fields
+
+Returns an **array** of vehicle objects. Each object contains:
+
+<ResponseField name="id" type="integer">
+  Unique identifier of the vehicle.
+</ResponseField>
+
+<ResponseField name="make" type="string">
+  Manufacturer name, e.g. `"Ford"`.
+</ResponseField>
+
+<ResponseField name="model" type="string">
+  Model name, e.g. `"Mustang"`.
+</ResponseField>
+
+<ResponseField name="year" type="integer">
+  Model year, e.g. `2000`.
+</ResponseField>
+
+<ResponseField name="cylinders" type="integer">
+  Number of engine cylinders, e.g. `6`.
+</ResponseField>
+
+<ResponseField name="engineType" type="string">
+  Engine displacement and configuration string, e.g. `"3.7 V6"`.
+</ResponseField>
+
+<ResponseField name="fuelType" type="string">
+  Type of fuel the vehicle uses, e.g. `"Gasoline"`.
+</ResponseField>
+
+<ResponseField name="color" type="string | null">
+  Optional exterior color, e.g. `"Magnetic Gray"`. `null` when not set.
+</ResponseField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `200 OK` | Array of vehicles returned (may be empty). |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+
+### Example
+
+```bash
+curl -X GET https://api.autolog.app/api/vehicles \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+[
+  {
+    "id": 1,
+    "make": "Ford",
+    "model": "Mustang",
+    "year": 2000,
+    "cylinders": 6,
+    "engineType": "3.7 V6",
+    "fuelType": "Gasoline",
+    "color": "Magnetic Gray"
+  }
+]
+```
+
+---
+
+## GET /api/vehicles/{id}
+
+**`GET`** `/api/vehicles/{id}`
+
+Returns a single vehicle by its ID, scoped to the authenticated user. Returns `404` if the vehicle does not exist or belongs to a different user.
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Path parameters
+
+<ParamField path="id" type="integer" required>
+  The unique identifier of the vehicle to retrieve.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="id" type="integer">
+  Unique identifier of the vehicle.
+</ResponseField>
+
+<ResponseField name="make" type="string">
+  Manufacturer name.
+</ResponseField>
+
+<ResponseField name="model" type="string">
+  Model name.
+</ResponseField>
+
+<ResponseField name="year" type="integer">
+  Model year.
+</ResponseField>
+
+<ResponseField name="cylinders" type="integer">
+  Number of engine cylinders.
+</ResponseField>
+
+<ResponseField name="engineType" type="string">
+  Engine displacement and configuration string.
+</ResponseField>
+
+<ResponseField name="fuelType" type="string">
+  Type of fuel the vehicle uses.
+</ResponseField>
+
+<ResponseField name="color" type="string | null">
+  Optional exterior color. `null` when not set.
+</ResponseField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `200 OK` | Vehicle found and returned. |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+| `404 Not Found` | No vehicle with that ID exists for the authenticated user. |
+
+### Example
+
+```bash
+curl -X GET https://api.autolog.app/api/vehicles/1 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "id": 1,
+  "make": "Ford",
+  "model": "Mustang",
+  "year": 2000,
+  "cylinders": 6,
+  "engineType": "3.7 V6",
+  "fuelType": "Gasoline",
+  "color": "Magnetic Gray"
+}
+```
+
+---
+
+## POST /api/vehicles
+
+**`POST`** `/api/vehicles`
+
+Creates a new vehicle and associates it with the authenticated user. Returns `201 Created` with the full vehicle object and a `Location` header pointing to the new resource.
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Request body
+
+<ParamField body="make" type="string" required>
+  Manufacturer name. Maximum 50 characters. Example: `"Toyota"`.
+</ParamField>
+
+<ParamField body="model" type="string" required>
+  Model name. Maximum 50 characters. Example: `"Corolla"`.
+</ParamField>
+
+<ParamField body="year" type="integer" required>
+  Four-digit model year. Example: `2021`.
+</ParamField>
+
+<ParamField body="cylinders" type="integer" required>
+  Number of engine cylinders. Example: `4`.
+</ParamField>
+
+<ParamField body="engineType" type="string" required>
+  Engine displacement and layout descriptor. Maximum 10 characters. Example: `"1.8 I4"`.
+</ParamField>
+
+<ParamField body="fuelType" type="string" required>
+  Fuel type consumed by the vehicle. Maximum 20 characters. Example: `"Gasoline"`.
+</ParamField>
+
+<ParamField body="color" type="string">
+  Optional exterior color. Maximum 30 characters. Example: `"Pearl White"`.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="id" type="integer">
+  Server-assigned unique identifier for the new vehicle.
+</ResponseField>
+
+<ResponseField name="make" type="string">
+  Manufacturer name as stored.
+</ResponseField>
+
+<ResponseField name="model" type="string">
+  Model name as stored.
+</ResponseField>
+
+<ResponseField name="year" type="integer">
+  Model year as stored.
+</ResponseField>
+
+<ResponseField name="cylinders" type="integer">
+  Number of engine cylinders as stored.
+</ResponseField>
+
+<ResponseField name="engineType" type="string">
+  Engine type descriptor as stored.
+</ResponseField>
+
+<ResponseField name="fuelType" type="string">
+  Fuel type as stored.
+</ResponseField>
+
+<ResponseField name="color" type="string | null">
+  Color as stored, or `null` if not provided.
+</ResponseField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `201 Created` | Vehicle created. Response body contains the new vehicle object. |
+| `400 Bad Request` | One or more required fields are missing or fail validation. |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+
+### Example
+
+```bash
+curl -X POST https://api.autolog.app/api/vehicles \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "make": "Toyota",
+    "model": "Corolla",
+    "year": 2021,
+    "cylinders": 4,
+    "engineType": "1.8 I4",
+    "fuelType": "Gasoline",
+    "color": "Pearl White"
+  }'
+```
+
+```json
+{
+  "id": 7,
+  "make": "Toyota",
+  "model": "Corolla",
+  "year": 2021,
+  "cylinders": 4,
+  "engineType": "1.8 I4",
+  "fuelType": "Gasoline",
+  "color": "Pearl White"
+}
+```
+
+---
+
+## PUT /api/vehicles/{id}
+
+**`PUT`** `/api/vehicles/{id}`
+
+Replaces all mutable fields on an existing vehicle. The request body must include every field — this is a full replacement, not a partial update. Returns `204 No Content` on success.
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Path parameters
+
+<ParamField path="id" type="integer" required>
+  The unique identifier of the vehicle to update.
+</ParamField>
+
+### Request body
+
+<ParamField body="make" type="string" required>
+  Updated manufacturer name. Maximum 50 characters.
+</ParamField>
+
+<ParamField body="model" type="string" required>
+  Updated model name. Maximum 50 characters.
+</ParamField>
+
+<ParamField body="year" type="integer" required>
+  Updated four-digit model year.
+</ParamField>
+
+<ParamField body="cylinders" type="integer" required>
+  Updated number of engine cylinders.
+</ParamField>
+
+<ParamField body="engineType" type="string" required>
+  Updated engine displacement/layout descriptor. Maximum 10 characters.
+</ParamField>
+
+<ParamField body="fuelType" type="string" required>
+  Updated fuel type. Maximum 20 characters.
+</ParamField>
+
+<ParamField body="color" type="string">
+  Updated exterior color. Maximum 30 characters. Omit or pass `null` to clear.
+</ParamField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `204 No Content` | Vehicle updated successfully. No body returned. |
+| `400 Bad Request` | One or more required fields are missing or fail validation. |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+| `404 Not Found` | No vehicle with that ID exists for the authenticated user. |
+
+### Example
+
+```bash
+curl -X PUT https://api.autolog.app/api/vehicles/7 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "make": "Toyota",
+    "model": "Corolla",
+    "year": 2021,
+    "cylinders": 4,
+    "engineType": "1.8 I4",
+    "fuelType": "Gasoline",
+    "color": "Midnight Black"
+  }'
+```
+
+---
+
+## DELETE /api/vehicles/{id}
+
+**`DELETE`** `/api/vehicles/{id}`
+
+Permanently removes a vehicle from the authenticated user's account. This also cascades to all fuel log entries associated with the vehicle.
+
+<Warning>
+  Deletion is permanent. All fuel log history tied to the vehicle will be removed. This action cannot be undone.
+</Warning>
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Path parameters
+
+<ParamField path="id" type="integer" required>
+  The unique identifier of the vehicle to delete.
+</ParamField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `204 No Content` | Vehicle deleted successfully. No body returned. |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+| `404 Not Found` | No vehicle with that ID exists for the authenticated user. |
+
+### Example
+
+```bash
+curl -X DELETE https://api.autolog.app/api/vehicles/7 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```

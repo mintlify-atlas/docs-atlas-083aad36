@@ -1,0 +1,90 @@
+---
+title: "Manage Vehicles in AutoLog"
+sidebarTitle: "Vehicles"
+description: "Create, update, and delete vehicles in AutoLog. Each vehicle is scoped to the authenticated user and stores make, model, year, engine, and fuel type."
+---
+
+AutoLog supports multiple vehicles per user account. Every vehicle record is permanently associated with the authenticated user — the `UserId` is extracted directly from the JWT bearer token on each request, so users can only view and modify their own vehicles. You can register as many vehicles as needed, then attach fuel logs to each one individually for independent tracking.
+
+## Vehicle Data Model
+
+The `Vehicle` entity stores all the identifying and mechanical details for a car. The table below describes every field persisted to the database.
+
+| Field | Type | Max Length | Required | Description |
+|---|---|---|---|---|
+| `Id` | `int` | — | Auto | Auto-incremented primary key |
+| `UserId` | `int` | — | Yes | Foreign key to the owning user account |
+| `Make` | `string` | 50 | Yes | Vehicle manufacturer, e.g. `"Ford"` |
+| `Model` | `string` | 50 | Yes | Vehicle model name, e.g. `"Mustang"` |
+| `Year` | `int` | — | Yes | Model year, e.g. `2000` |
+| `Cylinders` | `int` | — | Yes | Number of engine cylinders, e.g. `6` |
+| `EngineType` | `string` | 10 | Yes | Engine displacement and type, e.g. `"3.7 V6"` |
+| `FuelType` | `string` | 20 | Yes | Type of fuel the vehicle uses, e.g. `"Gasoline"` |
+| `Color` | `string?` | 30 | No | Optional exterior color, e.g. `"Midnight Blue"` |
+
+## Creating a Vehicle
+
+Send a `POST` request to `/api/vehicles` with a JSON body matching the `CreateVehicleDto` shape. All fields except `Color` are required.
+
+```json
+{
+  "make": "Ford",
+  "model": "Mustang",
+  "year": 2000,
+  "cylinders": 6,
+  "engineType": "3.7 V6",
+  "fuelType": "Gasoline",
+  "color": "Midnight Blue"
+}
+```
+
+<Note>
+  `UserId` is **not** included in the request body. AutoLog extracts it automatically from the `NameIdentifier` claim in your JWT bearer token, ensuring a user can never register a vehicle under another account.
+</Note>
+
+## Vehicle Response Fields
+
+Every successful vehicle response (create, get by ID, and get all) returns a `VehicleResponseDto` object. The `UserId` is intentionally omitted from all responses.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `int` | Unique vehicle identifier |
+| `make` | `string` | Vehicle manufacturer |
+| `model` | `string` | Vehicle model name |
+| `year` | `int` | Model year |
+| `cylinders` | `int` | Number of engine cylinders |
+| `engineType` | `string` | Engine displacement and configuration |
+| `fuelType` | `string` | Type of fuel used |
+| `color` | `string?` | Exterior color (nullable) |
+
+## API Endpoints
+
+<CardGroup cols={2}>
+  <Card title="GET /api/vehicles" icon="list">
+    Returns all vehicles belonging to the authenticated user.
+  </Card>
+  <Card title="GET /api/vehicles/{id}" icon="magnifying-glass">
+    Returns a single vehicle by ID. Returns `404` if the vehicle does not belong to the current user.
+  </Card>
+  <Card title="POST /api/vehicles" icon="plus">
+    Creates a new vehicle and returns `201 Created` with the new resource.
+  </Card>
+  <Card title="PUT /api/vehicles/{id}" icon="pen">
+    Updates an existing vehicle. Returns `204 No Content` on success.
+  </Card>
+  <Card title="DELETE /api/vehicles/{id}" icon="trash">
+    Deletes a vehicle by ID. Returns `204 No Content` on success.
+  </Card>
+</CardGroup>
+
+### Quick Reference
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/vehicles` | List all user vehicles |
+| `GET` | `/api/vehicles/{id}` | Get a vehicle by ID |
+| `POST` | `/api/vehicles` | Create a new vehicle |
+| `PUT` | `/api/vehicles/{id}` | Update a vehicle |
+| `DELETE` | `/api/vehicles/{id}` | Delete a vehicle |
+
+[Vehicle API Reference](/api/vehicles)

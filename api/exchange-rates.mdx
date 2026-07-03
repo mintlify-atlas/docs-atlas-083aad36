@@ -1,0 +1,269 @@
+---
+title: "Exchange Rates API — Manage USD/MXN Rate Catalog"
+sidebarTitle: "Exchange Rates"
+description: "CRUD endpoints for USD/MXN exchange rates: GET /api/exchangerates, POST, PUT, DELETE, and GET by date. All require Bearer auth."
+---
+
+The Exchange Rates API manages the user's catalog of USD/MXN conversion rates stored in AutoLog. Because fuel prices in border regions of Mexico are frequently quoted in US dollars, AutoLog needs an accurate exchange rate for each fill-up date to normalise costs to MXN. Users can manually maintain this catalog or pre-fill it using the live DOF lookup endpoint (`GET /api/externalrates/dof/{date}`). All five endpoints require a valid `Authorization: Bearer` token.
+
+<Tip>
+  Use `GET /api/externalrates/dof/{date}` to fetch the official Banco de México rate published in the DOF, then create a record here with `POST /api/exchangerates` to persist it for future fuel log entries.
+</Tip>
+
+---
+
+## GET /api/exchangerates
+
+**`GET`** `/api/exchangerates`
+
+Returns every exchange rate record in the user's catalog, ordered by date. An empty array is returned if no rates have been saved yet.
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Response fields
+
+Returns an **array** of exchange rate objects. Each object contains:
+
+<ResponseField name="id" type="integer">
+  Unique identifier of the exchange rate record.
+</ResponseField>
+
+<ResponseField name="date" type="string (DateOnly, YYYY-MM-DD)">
+  The calendar date this rate applies to. Example: `"2024-06-15"`.
+</ResponseField>
+
+<ResponseField name="usdToMxnRate" type="number (decimal)">
+  The USD-to-MXN conversion rate for that date. Example: `17.35`.
+</ResponseField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `200 OK` | Array of exchange rates returned (may be empty). |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+
+### Example
+
+```bash
+curl -X GET https://api.autolog.app/api/exchangerates \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+[
+  {
+    "id": 3,
+    "date": "2024-06-15",
+    "usdToMxnRate": 17.35
+  },
+  {
+    "id": 4,
+    "date": "2024-06-16",
+    "usdToMxnRate": 17.42
+  }
+]
+```
+
+---
+
+## GET /api/exchangerates/date/{date}
+
+**`GET`** `/api/exchangerates/date/{date}`
+
+Returns the exchange rate record that matches a specific calendar date. Use this before creating a fuel log to retrieve the correct rate for the fill-up date.
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Path parameters
+
+<ParamField path="date" type="string (DateOnly, YYYY-MM-DD)" required>
+  The date to look up, formatted as `YYYY-MM-DD`. Example: `2024-06-15`.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="id" type="integer">
+  Unique identifier of the exchange rate record.
+</ResponseField>
+
+<ResponseField name="date" type="string (DateOnly, YYYY-MM-DD)">
+  The date this rate applies to.
+</ResponseField>
+
+<ResponseField name="usdToMxnRate" type="number (decimal)">
+  The USD-to-MXN rate for that date.
+</ResponseField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `200 OK` | Exchange rate record found and returned. |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+| `404 Not Found` | No exchange rate is stored for the specified date. |
+
+### Example
+
+```bash
+curl -X GET https://api.autolog.app/api/exchangerates/date/2024-06-15 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "id": 3,
+  "date": "2024-06-15",
+  "usdToMxnRate": 17.35
+}
+```
+
+---
+
+## POST /api/exchangerates
+
+**`POST`** `/api/exchangerates`
+
+Saves a new exchange rate entry for a specific date. Returns `201 Created` with the persisted record. Dates must be unique — attempting to create a duplicate date will return `400`.
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Request body
+
+<ParamField body="date" type="string (DateOnly, YYYY-MM-DD)" required>
+  The calendar date this rate applies to. Format: `YYYY-MM-DD`. Example: `"2024-06-15"`.
+</ParamField>
+
+<ParamField body="usdToMxnRate" type="number (decimal)" required>
+  The USD-to-MXN conversion rate. Must be between `0.01` and `100.00`.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="id" type="integer">
+  Server-assigned unique identifier for the new record.
+</ResponseField>
+
+<ResponseField name="date" type="string (DateOnly, YYYY-MM-DD)">
+  The date this rate was saved for.
+</ResponseField>
+
+<ResponseField name="usdToMxnRate" type="number (decimal)">
+  The stored USD-to-MXN conversion rate.
+</ResponseField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `201 Created` | Exchange rate record created. Response body contains the new object. |
+| `400 Bad Request` | Missing fields, rate out of range (0.01–100.00), or duplicate date. |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+
+### Example
+
+```bash
+curl -X POST https://api.autolog.app/api/exchangerates \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "date": "2024-06-15",
+    "usdToMxnRate": 17.35
+  }'
+```
+
+```json
+{
+  "id": 3,
+  "date": "2024-06-15",
+  "usdToMxnRate": 17.35
+}
+```
+
+---
+
+## PUT /api/exchangerates/{id}
+
+**`PUT`** `/api/exchangerates/{id}`
+
+Updates an existing exchange rate record. Both the date and the rate value can be changed. Returns `204 No Content` on success.
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Path parameters
+
+<ParamField path="id" type="integer" required>
+  The unique identifier of the exchange rate record to update.
+</ParamField>
+
+### Request body
+
+<ParamField body="date" type="string (DateOnly, YYYY-MM-DD)" required>
+  The updated calendar date. Format: `YYYY-MM-DD`.
+</ParamField>
+
+<ParamField body="usdToMxnRate" type="number (decimal)" required>
+  The updated USD-to-MXN conversion rate. Must be between `0.01` and `100.00`.
+</ParamField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `204 No Content` | Exchange rate updated. No body returned. |
+| `400 Bad Request` | Missing fields or rate out of allowed range. |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+| `404 Not Found` | No exchange rate record with that ID exists. |
+
+### Example
+
+```bash
+curl -X PUT https://api.autolog.app/api/exchangerates/3 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "date": "2024-06-15",
+    "usdToMxnRate": 17.41
+  }'
+```
+
+---
+
+## DELETE /api/exchangerates/{id}
+
+**`DELETE`** `/api/exchangerates/{id}`
+
+Permanently removes an exchange rate record from the catalog. Fuel log entries that previously used this rate retain their already-normalised MXN values and are not affected.
+
+### Auth
+
+`Authorization: Bearer <accessToken>` — required.
+
+### Path parameters
+
+<ParamField path="id" type="integer" required>
+  The unique identifier of the exchange rate record to delete.
+</ParamField>
+
+### Response codes
+
+| Code | Meaning |
+|------|---------|
+| `204 No Content` | Exchange rate record deleted. No body returned. |
+| `401 Unauthorized` | Missing or invalid Bearer token. |
+| `404 Not Found` | No exchange rate record with that ID exists. |
+
+### Example
+
+```bash
+curl -X DELETE https://api.autolog.app/api/exchangerates/3 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```

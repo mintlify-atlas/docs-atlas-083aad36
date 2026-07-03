@@ -1,0 +1,97 @@
+---
+title: "Track USD/MXN Exchange Rates in AutoLog"
+sidebarTitle: "Exchange Rates"
+description: "Maintain a historical catalog of USD to MXN exchange rates by date. Auto-populate rates from the Mexican DOF (Diario Oficial de la Federación)."
+---
+
+AutoLog maintains a user-managed catalog of daily USD to MXN exchange rates. When you log a fuel fill-up that was paid in US dollars, you supply the exchange rate that applied on that day — and that rate is multiplied by your USD cost to produce the normalized `TotalCostMxn` stored with the fuel log. Keeping your exchange rate catalog current ensures that spending analytics and monthly totals reflect accurate peso amounts.
+
+## DOF Integration
+
+Rather than requiring you to look up and type rates manually, AutoLog can fetch the official daily rate published by Mexico's **Diario Oficial de la Federación (DOF/SEGOB)** — the same authoritative source used by banks and the Mexican federal government.
+
+The external rate lookup is exposed at:
+
+```bash
+GET /api/externalrates/dof/{date}
+```
+
+where `{date}` is formatted as `YYYY-MM-DD`. The Angular frontend calls this endpoint when you open the "Add Exchange Rate" form and uses the returned value to pre-fill the rate field for the selected date. You can accept the official DOF rate or override it with a rate from your own bank or currency exchange.
+
+<Note>
+  The DOF external endpoint is a convenience lookup only — it does **not** automatically save a rate to your catalog. You must submit a `POST /api/exchangerates` request (or confirm through the UI form) to persist the rate.
+</Note>
+
+## CreateExchangeRateRequest Fields
+
+| Field | Type | Required | Constraints | Description |
+|---|---|---|---|---|
+| `date` | `DateOnly` | Yes | — | The calendar date the rate applies to. Send as `YYYY-MM-DD`. |
+| `usdToMxnRate` | `decimal` | Yes | 0.01 – 100.00 | The USD to MXN exchange rate for that date, e.g. `17.2500` |
+
+<Note>
+  `DateOnly` values must be sent in **ISO 8601 date format**: `YYYY-MM-DD`. For example, June 15 2025 should be sent as `"2025-06-15"`. Do not include a time component.
+</Note>
+
+## ExchangeRateResponse Fields
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `int` | Unique identifier for this rate record |
+| `date` | `DateOnly` | The date the rate applies to (returned as `YYYY-MM-DD`) |
+| `usdToMxnRate` | `decimal` | The USD to MXN rate stored with 4 decimal places |
+
+## Example Request
+
+```json
+{
+  "date": "2025-06-15",
+  "usdToMxnRate": 17.2500
+}
+```
+
+Example response:
+
+```json
+{
+  "id": 42,
+  "date": "2025-06-15",
+  "usdToMxnRate": 17.2500
+}
+```
+
+## API Endpoints
+
+<CardGroup cols={2}>
+  <Card title="GET /api/exchangerates" icon="list">
+    Returns all exchange rate records in the catalog.
+  </Card>
+  <Card title="GET /api/exchangerates/date/{date}" icon="calendar">
+    Looks up a stored exchange rate by specific date (`YYYY-MM-DD`).
+  </Card>
+  <Card title="POST /api/exchangerates" icon="plus">
+    Saves a new exchange rate entry. Returns `201 Created` with the saved record.
+  </Card>
+  <Card title="PUT /api/exchangerates/{id}" icon="pen">
+    Updates an existing exchange rate record. Returns `204 No Content`.
+  </Card>
+  <Card title="DELETE /api/exchangerates/{id}" icon="trash">
+    Deletes an exchange rate record by ID. Returns `204 No Content`.
+  </Card>
+  <Card title="GET /api/externalrates/dof/{date}" icon="globe">
+    Fetches the official DOF rate for a given date without persisting it.
+  </Card>
+</CardGroup>
+
+### Quick Reference
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/exchangerates` | List all stored rates |
+| `GET` | `/api/exchangerates/date/{date}` | Get a stored rate by date |
+| `POST` | `/api/exchangerates` | Create a new rate record |
+| `PUT` | `/api/exchangerates/{id}` | Update a rate record |
+| `DELETE` | `/api/exchangerates/{id}` | Delete a rate record |
+| `GET` | `/api/externalrates/dof/{date}` | Fetch live DOF rate (read-only) |
+
+[Exchange Rate API Reference](/api/exchange-rates)

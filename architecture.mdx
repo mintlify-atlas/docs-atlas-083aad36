@@ -1,0 +1,189 @@
+---
+title: "AutoLog Architecture and Project Structure"
+sidebarTitle: "Architecture"
+description: "AutoLog uses a Modular Monolith backend following Domain-Driven Design with four layers: API, Application, Domain, and Infrastructure."
+---
+
+AutoLog follows a **Modular Monolith** architecture grounded in Domain-Driven Design (DDD). The backend is divided into four discrete C# projects that enforce a strict inward-facing dependency rule: outer layers depend on inner layers, never the reverse. The Angular 20 frontend mirrors this discipline with a feature-based directory structure where shared concerns live in a dedicated `core/` module. The result is a codebase that is easy to navigate, straightforward to test in isolation, and ready to be split into microservices if the need arises.
+
+## Backend Layer Breakdown
+
+<Steps>
+  <Step title="AutoLog.Domain — The Core">
+    The innermost layer. It has zero dependencies on any other AutoLog project or third-party framework. Everything here is plain C# that describes the business reality of the application.
+
+    **Entities:**
+
+    | Entity | Key Fields |
+    |---|---|
+    | `User` | `Email`, `FullName`, `PasswordHash`, `RefreshToken`, `RefreshTokenExpiryTime` |
+    | `Vehicle` | `UserId`, `Make`, `Model`, `Year`, `Cylinders`, `EngineType`, `FuelType`, `Color` |
+    | `FuelLog` | `VehicleId`, `FillUpDate`, `DistanceTraveledKm`, `VolumeLiters`, `TotalCostMxn`, odometer/volume/currency flags, `AppliedExchangeRate`, `IsFullTank`, `Notes` |
+    | `ExchangeRate` | `Date` (`DateOnly`), `UsdToMxnRate` |
+
+    The layer also contains **domain exceptions** used to signal business-rule violations up through the call stack without leaking infrastructure concerns.
+  </Step>
+
+  <Step title="AutoLog.Application — Use Cases and Contracts">
+    The orchestration layer. It references `AutoLog.Domain` and defines everything the application can *do*, but contains no framework code.
+
+    - **DTOs** — Separate request/response objects for Auth, Dashboard, ExchangeRate, FuelLog, and Vehicles, decoupling API contracts from entity shapes.
+    - **Service interfaces** — `IFuelLogService`, `IVehicleService`, `IExchangeRateService`, `IDashboardService`, and `IJwtService` are defined here and implemented in `AutoLog.Infrastructure` or `AutoLog.Application/Services`.
+    - **Repository interfaces** — `IUserRepository`, `IVehicleRepository`, `IFuelLogRepository`, and `IExchangeRateRepository` abstract all database access.
+    - **MediatR commands** — Auth operations (`RegisterUserCommand`, `LoginUserCommand`, refresh-token commands) use the MediatR CQRS pattern, keeping handler logic self-contained and independently testable.
+  </Step>
+
+  <Step title="AutoLog.Infrastructure — External Concerns">
+    Implements everything that touches the outside world — the database, tokens, and third-party HTTP calls.
+
+    - **`ApplicationDbContext`** — EF Core `DbContext` wired to PostgreSQL via Npgsql. Migration history lives in `Data/Migrations/`.
+    - **Repository implementations** — Concrete classes (`UserRepository`, `VehicleRepository`, `FuelLogRepository`, `ExchangeRateRepository`) fulfill the interfaces declared in `AutoLog.Application`.
+    - **`JwtService`** — Signs and validates JWTs, issues 15-minute access tokens and 7-day refresh tokens using a symmetric key injected from configuration.
+    - **`DofIntegrationService`** — An `HttpClient`-based service that fetches live USD/MXN exchange rates from the Banco de México DOF (Diario Oficial de la Federación) API, satisfying `IDofIntegrationService`.
+  </Step>
+
+  <Step title="AutoLog.API — Delivery Layer">
+    The outermost layer; the only project that runs as an executable. It wires everything together in `Program.cs` and exposes HTTP endpoints.
+
+    - **Controllers** — `AuthController`, `VehiclesController`, `FuelLogsController`, `ExchangeRatesController`, `ExternalRatesController`, and `DashboardController` map HTTP verbs to application services.
+    - **Scalar API Reference** — In Development mode, `/scalar/v1` renders an interactive API explorer with the DeepSpace theme and a C# `HttpClient` code sample generator.
+    - **`GlobalExceptionHandler` middleware** — A centralized `IExceptionHandler` implementation that converts domain exceptions and unhandled errors into RFC 7807 `ProblemDetails` responses, keeping controllers free of try/catch boilerplate.
+    - **CORS** — The `AllowAngularClient` policy reads allowed origins from configuration (defaulting to `http://localhost:4200` in development) so no origin is ever hardcoded.
+  </Step>
+</Steps>
+
+## Frontend Structure
+
+AutoLog's Angular 20 frontend uses **standalone components** exclusively — there are no `NgModule` declarations. The `src/app/` directory is organized by concern:
+
+- **`core/`** — Application-wide singletons and cross-cutting infrastructure:
+  - `services/` — Injectable services for Auth, Vehicles, FuelLogs, ExchangeRates, and Dashboard that wrap the HTTP calls to the backend API.
+  - `models/` — TypeScript interfaces mirroring the backend DTOs.
+  - `guards/` — Route guards (`authGuard`) that redirect unauthenticated users to the login page.
+  - `interceptors/` — An HTTP interceptor that attaches the JWT `Authorization: Bearer` header to every outbound request and handles 401 responses by triggering a token refresh.
+  - `shared/ui/` — Reusable presentational components shared across features.
+
+- **`features/`** — One subdirectory per application domain:
+  - `auth/` — `login/` and `register/` standalone components with PrimeNG form controls.
+  - `dashboard/` — Trend charts and summary statistics derived from the `IDashboardService` response.
+  - `fuel-logs/` — `fuel-log-list/` with an inline form for adding new fill-up records.
+  - `exchange-rates/` — `exchange-rate-list/` that surfaces the historical rate catalog and the DOF live-fetch action.
+  - `vehicles/` — `vehicle-list/` for registering and managing vehicles.
+
+- **`layout/`** — `main-layout/` provides the application shell: a persistent top nav and a sidebar that auto-collapses on mobile viewports for a fully responsive experience.
+
+## Key Design Decisions
+
+<CardGroup cols={2}>
+  <Card title="MediatR CQRS for Auth" icon="sitemap">
+    Authentication commands (`RegisterUserCommand`, `LoginUserCommand`) are dispatched through MediatR. Each handler is a self-contained unit with its own dependencies, making auth logic easy to unit-test and simple to extend with pipeline behaviors (e.g., validation, logging) without touching the controllers.
+  </Card>
+  <Card title="Repository Pattern" icon="database">
+    All database access flows through interfaces defined in `AutoLog.Application`. Controllers and services never reference `ApplicationDbContext` directly, ensuring that the persistence implementation can be swapped or mocked without cascading changes across the codebase.
+  </Card>
+  <Card title="Short-lived JWT + Refresh Tokens" icon="key">
+    Access tokens expire after **15 minutes** (`JwtSettings:ExpiryMinutes`). Refresh tokens are valid for **7 days** (`JwtSettings:RefreshExpiryDays`) and are stored hashed on the `User` entity. The Angular interceptor handles silent renewal transparently, so users are never interrupted mid-session.
+  </Card>
+  <Card title="DOF Exchange Rate Integration" icon="globe">
+    The `DofIntegrationService` fetches live USD/MXN exchange rates from the Banco de México DOF API. Rates are persisted in the `ExchangeRate` table so that historical fill-ups always reflect the rate that was in effect on that date, even if the live rate changes later.
+  </Card>
+  <Card title="Normalized Storage (km + MXN)" icon="ruler">
+    Regardless of the units entered (miles or km, gallons or liters, USD or MXN), all values are converted to **kilometers** and **Mexican pesos** before being written to the database. Original input values and conversion flags are preserved in separate columns so the UI can display the data in the user's preferred units while analytics always work on a consistent base.
+  </Card>
+  <Card title="Environment-injected Secrets" icon="shield-halved">
+    No secrets exist in the repository. `appsettings.json` ships with empty strings for `DefaultConnection` and `JwtSettings:Secret`. In development, the .NET Secret Manager fills these in. In production Docker containers, they are injected as environment variables using the double-underscore key-path convention (`ConnectionStrings__DefaultConnection`).
+  </Card>
+</CardGroup>
+
+## Project Directory Tree
+
+```text
+AutoLog/
+├── backend/
+│   └── src/
+│       ├── AutoLog.API/
+│       │   ├── Controllers/
+│       │   │   ├── AuthController.cs
+│       │   │   ├── DashboardController.cs
+│       │   │   ├── ExchangeRatesController.cs
+│       │   │   ├── ExternalRatesController.cs
+│       │   │   ├── FuelLogsController.cs
+│       │   │   └── VehiclesController.cs
+│       │   ├── Middlewares/
+│       │   │   └── GlobalExceptionHandler.cs
+│       │   ├── appsettings.json
+│       │   └── Program.cs
+│       ├── AutoLog.Application/
+│       │   ├── DTOs/
+│       │   │   ├── Auth/
+│       │   │   ├── Dashboard/
+│       │   │   ├── ExchangeRate/
+│       │   │   ├── FuelLog/
+│       │   │   └── Vehicles/
+│       │   ├── Features/
+│       │   │   └── Auth/
+│       │   │       └── Commands/
+│       │   ├── Interfaces/
+│       │   │   ├── Repositories/
+│       │   │   │   ├── IExchangeRateRepository.cs
+│       │   │   │   ├── IFuelLogRepository.cs
+│       │   │   │   ├── IUserRepository.cs
+│       │   │   │   └── IVehicleRepository.cs
+│       │   │   └── Services/
+│       │   │       ├── IDashboardService.cs
+│       │   │       ├── IExchangeRateService.cs
+│       │   │       ├── IFuelLogService.cs
+│       │   │       ├── IJwtService.cs
+│       │   │       └── IVehicleService.cs
+│       │   └── Services/
+│       │       ├── DashboardService.cs
+│       │       ├── ExchangeRateService.cs
+│       │       ├── FuelLogService.cs
+│       │       └── VehicleService.cs
+│       ├── AutoLog.Domain/
+│       │   ├── Entities/
+│       │   │   ├── ExchangeRate.cs
+│       │   │   ├── FuelLog.cs
+│       │   │   ├── User.cs
+│       │   │   └── Vehicle.cs
+│       │   └── Exceptions/
+│       └── AutoLog.Infrastructure/
+│           ├── Authentication/
+│           │   └── JwtService.cs
+│           ├── Data/
+│           │   ├── ApplicationDbContext.cs
+│           │   └── Migrations/
+│           ├── Integrations/
+│           │   └── DOF/
+│           │       ├── Interfaces/
+│           │       │   └── IDofIntegrationService.cs
+│           │       └── Services/
+│           │           └── DofIntegrationService.cs
+│           └── Repositories/
+│               ├── ExchangeRateRepository.cs
+│               ├── FuelLogRepository.cs
+│               ├── UserRepository.cs
+│               └── VehicleRepository.cs
+└── frontend/
+    └── src/
+        └── app/
+            ├── core/
+            │   ├── guards/
+            │   ├── interceptors/
+            │   ├── models/
+            │   ├── services/
+            │   └── shared/ui/
+            ├── features/
+            │   ├── auth/
+            │   │   ├── login/
+            │   │   └── register/
+            │   ├── dashboard/
+            │   ├── exchange-rates/
+            │   │   └── exchange-rate-list/
+            │   ├── fuel-logs/
+            │   │   └── fuel-log-list/
+            │   └── vehicles/
+            │       └── vehicle-list/
+            └── layout/
+                └── main-layout/
+```

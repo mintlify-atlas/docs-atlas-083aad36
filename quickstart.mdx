@@ -1,47 +1,139 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with AutoLog in Minutes"
+sidebarTitle: "Quickstart"
+description: "Set up AutoLog locally using .NET, Node.js, and PostgreSQL, or pull the pre-built Docker images and start in seconds."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+AutoLog supports two setup paths depending on your goal. **Local Development** gives you a fully editable environment — you run the .NET API and Angular dev server side-by-side against a local PostgreSQL instance, with hot-reload and the Scalar API reference UI available in your browser. **Docker** is the fastest route to a running instance: pull the pre-built images from Docker Hub and inject your secrets as environment variables — no build step required. Choose the tab below that matches your use case.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+<Tabs>
+  <Tab title="Local Development">
+    <Steps>
+      <Step title="Install Prerequisites">
+        Before cloning, make sure the following tools are installed and available on your `PATH`:
 
-## Prerequisites
+        - [.NET 10 SDK](https://dotnet.microsoft.com/download) — required to build and run the ASP.NET Core API
+        - [Node.js v22+](https://nodejs.org/) — required for the Angular frontend and the `ng` CLI
+        - **PostgreSQL** — a locally running PostgreSQL instance that AutoLog can connect to during development
 
-Before you begin, you must have:
+        Verify your installs:
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+        ```bash
+        dotnet --version   # should print 10.x.x
+        node --version     # should print v22.x.x or higher
+        psql --version     # should print psql (PostgreSQL) 15.x or higher
+        ```
+      </Step>
 
-## Get started
+      <Step title="Clone the Repository">
+        ```bash
+        git clone https://github.com/JReyna217/AutoLog.git && cd AutoLog
+        ```
+      </Step>
 
-<Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+      <Step title="Configure .NET User Secrets">
+        AutoLog uses the [.NET Secret Manager](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets) to keep database credentials and JWT keys out of source control. Run these commands from the repo root:
 
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+        ```bash
+        cd backend/src/AutoLog.API
+        dotnet user-secrets init
 
-    ```bash
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+        dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=AutoLogDb;Username=YOUR_USER;Password=YOUR_PASS"
 
-    ```bash
-    your-cli start
-    ```
-  </Step>
-</Steps>
+        dotnet user-secrets set "JwtSettings:Secret" "YOUR_LOCAL_VERY_LONG_SECRET_KEY_FOR_DEV"
+        ```
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+        <Tip>
+          The JWT secret must be at least 32 characters long. Use a random string generator to produce a strong value — it only needs to be set once per machine.
+        </Tip>
+      </Step>
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+      <Step title="Apply Database Migrations">
+        With your secrets configured, run EF Core migrations to create the `AutoLogDb` schema in your local PostgreSQL instance:
+
+        ```bash
+        cd backend/src/AutoLog.API
+        dotnet ef database update
+        ```
+
+        If you have modified entity classes and need to scaffold a new migration first:
+
+        ```bash
+        dotnet ef migrations add InitialCreate \
+          --project ../AutoLog.Infrastructure \
+          --startup-project .
+        ```
+      </Step>
+
+      <Step title="Run the Backend API">
+        ```bash
+        cd backend/src/AutoLog.API
+        dotnet run
+        ```
+
+        The API starts on `https://localhost:5031` (or the port shown in your terminal). In Development mode, the **Scalar API Reference** UI is available at `/scalar/v1` — a fully interactive docs explorer with a DeepSpace theme.
+      </Step>
+
+      <Step title="Run the Angular Frontend">
+        Open a second terminal from the repo root:
+
+        ```bash
+        cd frontend
+        npm install
+        ng serve -o
+        ```
+
+        The `-o` flag opens your default browser automatically. The Angular dev server proxies API calls to the backend and supports hot-module replacement for a fast feedback loop.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Docker">
+    <Steps>
+      <Step title="Pull the Pre-built Images">
+        The official AutoLog images are hosted on Docker Hub and compiled for `linux/amd64`. No local build is required:
+
+        ```bash
+        docker pull julioreynadev/autolog-api:latest
+        docker pull julioreynadev/autolog-web:latest
+        ```
+      </Step>
+
+      <Step title="Run the Backend API Container">
+        Inject your database credentials, CORS origin, and JWT secret as environment variables at runtime. AutoLog uses the double-underscore convention (`__`) to map environment variables to `appsettings.json` keys:
+
+        ```bash
+        docker run -d \
+          --name autolog-api \
+          --restart unless-stopped \
+          -p 5030:8080 \
+          -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=YOUR_DB;Username=YOUR_USER;Password=YOUR_PASS" \
+          -e "Cors__AllowedOrigins__0=http://localhost:5020" \
+          -e "JwtSettings__Secret=YOUR_VERY_LONG_SECRET_KEY" \
+          julioreynadev/autolog-api:latest
+        ```
+
+        <Warning>
+          Use `host.docker.internal` (instead of `localhost`) when your PostgreSQL instance is running on the Docker host machine. On Linux you may need to add `--add-host=host.docker.internal:host-gateway` to the command.
+        </Warning>
+      </Step>
+
+      <Step title="Run the Frontend Web Container">
+        The frontend container is served by Nginx. Pass the backend API URL via the `API_URL` environment variable so the Angular app knows where to send requests:
+
+        ```bash
+        docker run -d \
+          --name autolog-web \
+          --restart unless-stopped \
+          -p 5020:80 \
+          -e "API_URL=http://localhost:5030/api" \
+          julioreynadev/autolog-web:latest
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+<Note>
+  Regardless of the setup path you choose, the AutoLog UI is available at **http://localhost:4200** (local development) or **http://localhost:5020** (Docker). Register a new account on first launch — the registration endpoint is open and creates your user in the database immediately.
+</Note>
