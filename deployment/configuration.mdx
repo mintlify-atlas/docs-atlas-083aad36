@@ -71,5 +71,5 @@ The file below is the committed baseline configuration. All empty or default val
 ```
 
 <Tip>
-  When running containers manually, pass each variable with a `-e` flag in your `docker run` command (as shown in the [Docker deployment guide](/deployment/docker)). If you are using Docker Compose, define the variables in an `.env` file at the project root and reference them with the `environment:` key — this keeps secrets out of your `compose.yml` and out of version control.
+  When running containers manually, pass each variable with a `-e` flag in your `docker run` command, as shown in the [Docker deployment guide](/deployment/docker). Each flag injects exactly one key-value pair into the container's environment, keeping secrets out of the image and out of version control.
 </Tip>

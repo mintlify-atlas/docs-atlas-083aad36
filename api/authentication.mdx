@@ -1,6 +1,6 @@
 ---
-title: "Authenticating with the AutoLog API"
-sidebarTitle: "API Authentication"
+title: "AutoLog API Authentication — JWT Tokens and Refresh Flow"
+sidebarTitle: "Authentication"
 description: "Obtain a JWT access token by calling POST /api/auth/login, then include it as a Bearer token in the Authorization header of every protected request."
 ---
 
@@ -14,7 +14,7 @@ AutoLog uses JWT Bearer authentication backed by ASP.NET Core's `JwtBearer` midd
 
 <Steps>
   <Step title="Register a new account">
-    If you don't have an account yet, create one with `POST /api/auth/register`. The `email` field must be a valid email address and `password` must be at least 6 characters.
+    If you don't have an account yet, create one with `POST /api/auth/register`. The `email` field must be a valid email address, `fullName` is required, and `password` must be at least 6 characters.
 
     ```bash
     curl -X POST https://api.yourdomain.com/api/auth/register \
@@ -67,20 +67,6 @@ AutoLog uses JWT Bearer authentication backed by ASP.NET Core's `JwtBearer` midd
     ```bash
     curl -X GET https://api.yourdomain.com/api/vehicles \
       -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-    ```
-
-    **Success response — `200 OK`:**
-
-    ```json
-    [
-      {
-        "id": 1,
-        "make": "Toyota",
-        "model": "Corolla",
-        "year": 2021,
-        "licensePlate": "ABC-1234"
-      }
-    ]
     ```
 
     If the token is missing or invalid the API returns `401 Unauthorized`.
@@ -158,10 +144,10 @@ AutoLog tokens are validated with the following parameters, configured in `appse
 | Signing algorithm | HMAC SHA-256 (`HS256`) |
 | Validated claims | Issuer, Audience, Lifetime, Signing Key |
 
-The `UserId` is embedded as the `NameIdentifier` claim inside the JWT and is extracted by the API on every protected request to scope resources to the authenticated user.
+The `UserId` is embedded as a custom `UserId` claim inside the JWT and is extracted by the API on every protected request to scope resources to the authenticated user.
 
 ## CORS Policy
 
 <Note>
-  AutoLog enforces a strict CORS policy named `AllowAngularClient`. Only origins listed in the `Cors:AllowedOrigins` array in `appsettings.json` (or its environment-specific override) are permitted to make cross-origin requests. In development, `http://localhost:4200` (the default Angular dev server) is pre-configured. If your frontend runs on a different origin, add it to the `Cors:AllowedOrigins` array in your environment's configuration before deploying.
+  AutoLog enforces a strict CORS policy named `AllowAngularClient`. Only origins listed in the `Cors:AllowedOrigins` array in `appsettings.json` are permitted to make cross-origin requests. In development, `http://localhost:4200` (the default Angular dev server) is the pre-configured allowed origin. If your frontend runs on a different origin, add it to the `Cors:AllowedOrigins` array in your environment's configuration before deploying.
 </Note>

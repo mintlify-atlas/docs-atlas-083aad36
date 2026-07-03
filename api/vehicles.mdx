@@ -1,7 +1,7 @@
 ---
-title: "Vehicles API — Manage User Vehicles in AutoLog"
+title: "Vehicles API — Create, Read, Update, and Delete Vehicles"
 sidebarTitle: "Vehicles"
-description: "CRUD endpoints for vehicles: GET /api/vehicles, POST /api/vehicles, PUT /api/vehicles/{id}, DELETE /api/vehicles/{id}. All require Bearer auth."
+description: "Five CRUD endpoints for vehicles: list all, get by ID, create, update, and delete. All require a valid Bearer token issued by POST /api/auth/login."
 ---
 
 The Vehicles API lets authenticated users manage the vehicles they track in AutoLog. Each vehicle record captures the physical attributes of the car — make, model, year, engine configuration, and fuel type — that AutoLog uses when computing fuel efficiency metrics. All five endpoints on this controller require a valid `Authorization: Bearer` token issued by `POST /api/auth/login`.

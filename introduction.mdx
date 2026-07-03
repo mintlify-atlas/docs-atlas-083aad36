@@ -1,10 +1,10 @@
 ---
-title: "AutoLog: Track Vehicle Fuel Consumption and Costs"
+title: "AutoLog: Track Fuel Costs and Efficiency Per Vehicle"
 sidebarTitle: "Introduction"
-description: "AutoLog is an open-source full-stack app for logging vehicle fuel fill-ups, managing USD/MXN exchange rates, and visualizing efficiency trends."
+description: "AutoLog is an open-source full-stack app for logging vehicle fuel fill-ups, managing USD/MXN exchange rates, and analyzing efficiency metrics over time."
 ---
 
-AutoLog is an open-source, full-stack web application built for drivers who want a precise, persistent record of every trip to the gas station. Born from the real-world need to maintain an accurate digital logbook for a Mustang 2000 V6, it has grown into a containerized platform that goes far beyond a simple spreadsheet. AutoLog is especially valuable for drivers in US–Mexico border regions who routinely fill up on both sides of the border: it captures whether you paid in USD or MXN, records the exchange rate applied at the time of the fill-up, and normalizes everything to a single currency (MXN) and a single distance unit (km) so that your efficiency metrics are always apples-to-apples. Whether you own one car or manage a small fleet, AutoLog gives you a clean dashboard to understand your true fuel costs over time.
+AutoLog is an open-source, full-stack web application built for drivers who want a precise, persistent record of every trip to the gas station. Born from the real-world need to maintain an accurate digital logbook for a Mustang 2000 V6, it has grown into a containerized platform that goes far beyond a simple spreadsheet. AutoLog is especially valuable for drivers in US–Mexico border regions who routinely fill up on both sides of the border: it captures whether you paid in USD or MXN, records the exchange rate applied at the time of the fill-up, and normalizes everything to a single currency (MXN) and a single distance unit (km) so that your efficiency metrics are always apples-to-apples.
 
 ## Key Features
 
@@ -13,16 +13,16 @@ AutoLog is an open-source, full-stack web application built for drivers who want
     Record every fill-up with odometer readings, fuel volume, and total cost. Supports both miles/km odometers and gallons/liters inputs, converting and normalizing all values automatically for consistent analytics.
   </Card>
   <Card title="Exchange Rate Management" icon="arrows-rotate">
-    Maintain a date-stamped catalog of USD/MXN exchange rates. Rates can be entered manually or fetched live from the Banco de México DOF integration, ensuring that cross-border fill-ups are always priced accurately.
+    Maintain a date-stamped catalog of USD/MXN exchange rates. Rates can be entered manually or fetched live from the Banco de México DOF (Diario Oficial de la Federación) API, ensuring that cross-border fill-ups are always priced accurately.
   </Card>
-  <Card title="Analytics Dashboard" icon="chart-line">
-    Visualize fuel efficiency trends, spending over time, and cost-per-kilometer breakdowns across your vehicles — all derived from the normalized data stored at the time of each fill-up.
-  </Card>
-  <Card title="Multi-vehicle Support" icon="car">
-    Register multiple vehicles with full specs (make, model, year, cylinders, engine type, fuel type, and color). Each vehicle maintains its own independent fuel log history and efficiency statistics.
+  <Card title="Multi-Vehicle Support" icon="car">
+    Register multiple vehicles with full specs — make, model, year, cylinders, engine type, fuel type, and color. Each vehicle maintains its own independent fuel log history.
   </Card>
   <Card title="JWT Authentication" icon="lock">
-    Secure, stateless authentication using JSON Web Tokens. Access tokens expire after 15 minutes; refresh tokens extend sessions for up to 7 days without re-entering credentials.
+    Secure, stateless authentication using JSON Web Tokens. Access tokens expire after 15 minutes; refresh tokens extend sessions for up to 7 days without requiring users to re-enter credentials.
+  </Card>
+  <Card title="Responsive UI" icon="mobile">
+    A modern, mobile-friendly interface built with Angular 20 standalone components and PrimeNG controls. The sidebar auto-collapses on mobile viewports for a seamless experience on any screen size.
   </Card>
   <Card title="Docker Deployment" icon="docker">
     Fully containerized with multi-stage Docker builds cross-compiled for AMD64. Pre-built images are published to Docker Hub, letting you stand up the entire stack with two `docker run` commands.

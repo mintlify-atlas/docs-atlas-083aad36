@@ -1,10 +1,10 @@
 ---
-title: "AutoLog REST API Overview"
+title: "AutoLog REST API — Endpoints, Auth & Error Reference"
 sidebarTitle: "Overview"
-description: "AutoLog exposes a JSON REST API at /api. All resource endpoints require Bearer token auth. Errors use RFC 7807 Problem Details format."
+description: "AutoLog exposes a .NET 10 JSON REST API under /api. Endpoints require JWT Bearer auth. Errors follow RFC 7807 Problem Details with custom error codes."
 ---
 
-The AutoLog API is an ASP.NET Core JSON REST API built on .NET 10. Inside the Docker container it listens on port **8080** (the ASP.NET Core default for containerised apps); in a local development run it binds to **http://localhost:5187** (or **https://localhost:7142**). All endpoints follow RESTful conventions, consume and produce JSON, and are grouped under the `/api` path prefix.
+The AutoLog API is a .NET 10 ASP.NET Core JSON REST API. Inside the Docker container it listens on port **8080** (the ASP.NET Core default for containerised apps) and is mapped to **5030** on the host; in a local development run it binds to **http://localhost:5187** (HTTP) or **https://localhost:7142** (HTTPS). All endpoints follow RESTful conventions, consume and produce JSON, and are grouped under the `/api` path prefix.
 
 ## Base URL
 
@@ -13,7 +13,7 @@ Use the base URL that matches your environment. Every path in this reference is 
 | Environment | Base URL |
 |-------------|----------|
 | Development (local run) | `http://localhost:5187/api` |
-| Container (default) | `http://localhost:8080/api` |
+| Container (host-mapped) | `http://localhost:5030/api` |
 | Production | `https://api.yourdomain.com/api` |
 
 ## Authentication
@@ -25,41 +25,41 @@ curl -X GET https://api.yourdomain.com/api/vehicles \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
 ```
 
-Tokens are issued by `POST /api/auth/login` and last **15 minutes**. When a token expires, call `POST /api/auth/refresh` with both the expired access token and the still-valid refresh token (valid **7 days**) to receive a new pair. See [API Authentication](/api/authentication) for the full token lifecycle.
+Tokens are issued by `POST /api/auth/login` and last **15 minutes**. When a token expires, call `POST /api/auth/refresh` with both the expired access token and the still-valid refresh token (valid **7 days**) to receive a new pair. See [API Authentication](/api/auth) for the full token lifecycle.
 
 ## Available Endpoints
 
 <CardGroup cols={2}>
-  <Card title="Auth" icon="lock" href="/api/authentication">
+  <Card title="Auth" icon="lock" href="/api/auth">
     **`POST /api/auth/register`** — create a new account  
     **`POST /api/auth/login`** — exchange credentials for tokens  
     **`POST /api/auth/refresh`** — rotate an expiring access token
   </Card>
-  <Card title="Vehicles" icon="car">
+  <Card title="Vehicles" icon="car" href="/api/vehicles">
     **`GET /api/vehicles`** — list all vehicles for the authenticated user  
     **`GET /api/vehicles/{id}`** — get a single vehicle  
     **`POST /api/vehicles`** — create a vehicle  
     **`PUT /api/vehicles/{id}`** — update a vehicle  
     **`DELETE /api/vehicles/{id}`** — delete a vehicle
   </Card>
-  <Card title="Fuel Logs" icon="gas-pump">
+  <Card title="Fuel Logs" icon="gas-pump" href="/api/fuel-logs">
     **`GET /api/fuellogs/vehicle/{vehicleId}`** — list fill-up records for a vehicle  
     **`POST /api/fuellogs`** — record a new fill-up  
     **`PUT /api/fuellogs/{id}`** — update a fill-up record  
     **`DELETE /api/fuellogs/{id}`** — delete a fill-up record
   </Card>
-  <Card title="Exchange Rates" icon="dollar-sign">
+  <Card title="Exchange Rates" icon="dollar-sign" href="/api/exchange-rates">
     **`GET /api/exchangerates`** — list the USD/MXN rate catalog  
     **`GET /api/exchangerates/date/{date}`** — get the rate for a specific date  
     **`POST /api/exchangerates`** — add a rate entry  
     **`PUT /api/exchangerates/{id}`** — update a rate entry  
     **`DELETE /api/exchangerates/{id}`** — remove a rate entry
   </Card>
-  <Card title="Dashboard" icon="chart-bar">
+  <Card title="Dashboard" icon="chart-bar" href="/api/dashboard">
     **`GET /api/dashboard/summary`** — aggregated spend, volume, and cost-per-km summary  
     Supports optional query parameters: `vehicleId`, `month`, and `year`
   </Card>
-  <Card title="External Rates" icon="globe">
+  <Card title="External Rates" icon="globe" href="/api/external-rates">
     **`GET /api/externalrates/dof/{date}`** — fetch the live USD/MXN fix rate published by Mexico's DOF (Diario Oficial de la Federación) for a given date
   </Card>
 </CardGroup>
@@ -73,19 +73,7 @@ Two error shapes exist:
 - **Business rule violations** — thrown as `CustomAppException` inside the application layer. These return `400 Bad Request` with `"title": "Business Rule Violation"` and a human-readable `detail` message. An `errorCode` extension field maps to the `SystemResponses` table for i18n translation.
 - **Unexpected errors** — any other unhandled exception returns `500 Internal Server Error` with a generic message. An `incidentNumber` (UUID) is included so you can correlate the request with server-side logs.
 
-**Example error response:**
-
-```json
-{
-  "type": "https://tools.ietf.org/html/rfc7807",
-  "title": "Unauthorized",
-  "status": 401,
-  "detail": "Invalid or missing user identity in token.",
-  "instance": "/api/vehicles"
-}
-```
-
-**Business rule violation with extension fields:**
+**Business rule violation:**
 
 ```json
 {
@@ -94,6 +82,19 @@ Two error shapes exist:
   "detail": "A vehicle with this license plate already exists.",
   "instance": "/api/vehicles",
   "errorCode": "e00042",
+  "incidentNumber": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+}
+```
+
+**Unexpected server error:**
+
+```json
+{
+  "title": "Internal Server Error",
+  "status": 500,
+  "detail": "An unexpected error occurred. Please contact support.",
+  "instance": "/api/vehicles",
+  "errorCode": "e00000",
   "incidentNumber": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
 }
 ```
@@ -115,7 +116,7 @@ Two error shapes exist:
 When the API is running in **Development** mode, an interactive [Scalar](https://scalar.com/) API reference is available at:
 
 ```
-http://localhost:5187/scalar/v1
+http://localhost:5187/scalar
 ```
 
 The reference uses the **DeepSpace** theme and defaults to C# `HttpClient` code samples. It is generated automatically from the OpenAPI specification produced by `MapOpenApi()` and is **not** available in the production build.

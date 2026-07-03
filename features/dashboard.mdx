@@ -78,7 +78,7 @@ GET /api/dashboard/summary?vehicleId=3&month=3&year=2025
 </Tip>
 
 <Warning>
-  Passing a `vehicleId` that belongs to a different user will result in a `403 Unauthorized` response. The dashboard service verifies vehicle ownership against the authenticated user's JWT claims before querying any fuel log data.
+  Passing a `vehicleId` that belongs to a different user will result in an error response. The dashboard service verifies vehicle ownership against the authenticated user's JWT claims before querying any fuel log data.
 </Warning>
 
 ## API Endpoint

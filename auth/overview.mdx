@@ -1,5 +1,5 @@
 ---
-title: "Authentication in AutoLog: Registration and Login"
+title: "AutoLog Authentication: Registration, Login, and Token Flow"
 sidebarTitle: "Overview"
 description: "AutoLog uses JWT-based authentication. Register a user account, log in to receive tokens, and include the access token on all protected requests."
 ---
@@ -86,13 +86,13 @@ AutoLog secures all resource endpoints with JWT Bearer authentication. Users reg
 ## Endpoint Summary
 
 <CardGroup cols={3}>
-  <Card title="POST /api/auth/register" icon="user-plus">
+  <Card title="POST /api/auth/register" icon="user-plus" href="/api/auth">
     Creates a new user account. Passwords are hashed with BCrypt before storage. Returns `200 OK` on success; `400` if the email is already in use.
   </Card>
-  <Card title="POST /api/auth/login" icon="key">
+  <Card title="POST /api/auth/login" icon="key" href="/api/auth">
     Validates credentials against the stored BCrypt hash and issues a `TokenResponseDto` containing both an access token and a refresh token.
   </Card>
-  <Card title="POST /api/auth/refresh" icon="rotate">
+  <Card title="POST /api/auth/refresh" icon="rotate" href="/api/auth">
     Accepts an expired access token plus a valid refresh token. Returns a freshly rotated `TokenResponseDto`; the old refresh token is invalidated immediately.
   </Card>
 </CardGroup>
@@ -107,5 +107,11 @@ AutoLog secures all resource endpoints with JWT Bearer authentication. Users reg
 
 ## Related Pages
 
-- [Auth API Endpoints](/api/auth) — full API reference for all three auth endpoints including request/response schemas and error codes
-- [JWT Configuration](/auth/jwt) — configure the JWT secret, issuer, audience, and token lifetimes
+<CardGroup cols={2}>
+  <Card title="Auth API Endpoints" icon="book" href="/api/auth">
+    Full API reference for all three auth endpoints including request/response schemas and error codes.
+  </Card>
+  <Card title="JWT Configuration" icon="shield-halved" href="/auth/jwt">
+    Configure the JWT secret, issuer, audience, and token lifetimes for AutoLog.
+  </Card>
+</CardGroup>

@@ -1,5 +1,5 @@
 ---
-title: "AutoLog Architecture and Project Structure"
+title: "AutoLog Backend Architecture and Frontend Structure"
 sidebarTitle: "Architecture"
 description: "AutoLog uses a Modular Monolith backend following Domain-Driven Design with four layers: API, Application, Domain, and Infrastructure."
 ---
@@ -20,17 +20,20 @@ AutoLog follows a **Modular Monolith** architecture grounded in Domain-Driven De
     | `Vehicle` | `UserId`, `Make`, `Model`, `Year`, `Cylinders`, `EngineType`, `FuelType`, `Color` |
     | `FuelLog` | `VehicleId`, `FillUpDate`, `DistanceTraveledKm`, `VolumeLiters`, `TotalCostMxn`, odometer/volume/currency flags, `AppliedExchangeRate`, `IsFullTank`, `Notes` |
     | `ExchangeRate` | `Date` (`DateOnly`), `UsdToMxnRate` |
+    | `ErrorLog` | `OriginLayer`, `MainObject`, `MethodName`, `ErrorMessage`, `ErrorDate`, `IncidentNumber`, optional `UserId` |
+    | `SystemResponse` | `Code`, `MessageEs`, `MessageEn` — catalog of controlled error codes and localized messages |
 
-    The layer also contains **domain exceptions** used to signal business-rule violations up through the call stack without leaking infrastructure concerns.
+    All entities inherit from `BaseEntity`, which provides a standard integer primary key, `CreatedAt`, `UpdatedAt`, and a soft-delete `IsDeleted` flag. The layer also contains **domain exceptions** (`CustomAppException`) used to signal business-rule violations up through the call stack without leaking infrastructure concerns.
   </Step>
 
   <Step title="AutoLog.Application — Use Cases and Contracts">
     The orchestration layer. It references `AutoLog.Domain` and defines everything the application can *do*, but contains no framework code.
 
     - **DTOs** — Separate request/response objects for Auth, Dashboard, ExchangeRate, FuelLog, and Vehicles, decoupling API contracts from entity shapes.
-    - **Service interfaces** — `IFuelLogService`, `IVehicleService`, `IExchangeRateService`, `IDashboardService`, and `IJwtService` are defined here and implemented in `AutoLog.Infrastructure` or `AutoLog.Application/Services`.
+    - **Service interfaces** — `IFuelLogService`, `IVehicleService`, `IExchangeRateService`, `IDashboardService`, and `IJwtService` are defined in `Interfaces/Services/`.
+    - **Service implementations** — `FuelLogService`, `VehicleService`, `ExchangeRateService`, and `DashboardService` are implemented directly in `AutoLog.Application/Services/`, keeping business logic in the Application layer. Only `JwtService` lives in `AutoLog.Infrastructure`, as token signing is an infrastructure concern.
     - **Repository interfaces** — `IUserRepository`, `IVehicleRepository`, `IFuelLogRepository`, and `IExchangeRateRepository` abstract all database access.
-    - **MediatR commands** — Auth operations (`RegisterUserCommand`, `LoginUserCommand`, refresh-token commands) use the MediatR CQRS pattern, keeping handler logic self-contained and independently testable.
+    - **MediatR commands** — Auth operations (`RegisterUserCommand`, `LoginUserCommand`, `RefreshTokenCommand`) use the MediatR CQRS pattern, keeping handler logic self-contained and independently testable.
   </Step>
 
   <Step title="AutoLog.Infrastructure — External Concerns">
@@ -59,13 +62,13 @@ AutoLog's Angular 20 frontend uses **standalone components** exclusively — the
 - **`core/`** — Application-wide singletons and cross-cutting infrastructure:
   - `services/` — Injectable services for Auth, Vehicles, FuelLogs, ExchangeRates, and Dashboard that wrap the HTTP calls to the backend API.
   - `models/` — TypeScript interfaces mirroring the backend DTOs.
-  - `guards/` — Route guards (`authGuard`) that redirect unauthenticated users to the login page.
-  - `interceptors/` — An HTTP interceptor that attaches the JWT `Authorization: Bearer` header to every outbound request and handles 401 responses by triggering a token refresh.
-  - `shared/ui/` — Reusable presentational components shared across features.
+  - `guards/` — Route guard (`authGuard`) that redirects unauthenticated users to the login page.
+  - `interceptors/` — An HTTP interceptor (`authInterceptor`) that attaches the JWT `Authorization: Bearer` header to every outbound request and handles 401 responses by triggering a silent token refresh via `RefreshTokenCommand`.
+  - `shared/ui/` — Shared PrimeNG import bundles and reusable UI configuration used across features.
 
 - **`features/`** — One subdirectory per application domain:
   - `auth/` — `login/` and `register/` standalone components with PrimeNG form controls.
-  - `dashboard/` — Trend charts and summary statistics derived from the `IDashboardService` response.
+  - `dashboard/` — Summary statistics and trend data derived from the `IDashboardService` response.
   - `fuel-logs/` — `fuel-log-list/` with an inline form for adding new fill-up records.
   - `exchange-rates/` — `exchange-rate-list/` that surfaces the historical rate catalog and the DOF live-fetch action.
   - `vehicles/` — `vehicle-list/` for registering and managing vehicles.
@@ -76,19 +79,19 @@ AutoLog's Angular 20 frontend uses **standalone components** exclusively — the
 
 <CardGroup cols={2}>
   <Card title="MediatR CQRS for Auth" icon="sitemap">
-    Authentication commands (`RegisterUserCommand`, `LoginUserCommand`) are dispatched through MediatR. Each handler is a self-contained unit with its own dependencies, making auth logic easy to unit-test and simple to extend with pipeline behaviors (e.g., validation, logging) without touching the controllers.
+    Authentication commands (`RegisterUserCommand`, `LoginUserCommand`, `RefreshTokenCommand`) are dispatched through MediatR. Each handler is a self-contained unit with its own dependencies, making auth logic easy to unit-test and simple to extend with pipeline behaviors (e.g., validation, logging) without touching the controllers.
   </Card>
   <Card title="Repository Pattern" icon="database">
     All database access flows through interfaces defined in `AutoLog.Application`. Controllers and services never reference `ApplicationDbContext` directly, ensuring that the persistence implementation can be swapped or mocked without cascading changes across the codebase.
   </Card>
   <Card title="Short-lived JWT + Refresh Tokens" icon="key">
-    Access tokens expire after **15 minutes** (`JwtSettings:ExpiryMinutes`). Refresh tokens are valid for **7 days** (`JwtSettings:RefreshExpiryDays`) and are stored hashed on the `User` entity. The Angular interceptor handles silent renewal transparently, so users are never interrupted mid-session.
+    Access tokens expire after **15 minutes** (`JwtSettings:ExpiryMinutes`). Refresh tokens are valid for **7 days** (`JwtSettings:RefreshExpiryDays`) and are stored on the `User` entity. The Angular interceptor handles silent renewal transparently, so users are never interrupted mid-session.
   </Card>
   <Card title="DOF Exchange Rate Integration" icon="globe">
     The `DofIntegrationService` fetches live USD/MXN exchange rates from the Banco de México DOF API. Rates are persisted in the `ExchangeRate` table so that historical fill-ups always reflect the rate that was in effect on that date, even if the live rate changes later.
   </Card>
   <Card title="Normalized Storage (km + MXN)" icon="ruler">
-    Regardless of the units entered (miles or km, gallons or liters, USD or MXN), all values are converted to **kilometers** and **Mexican pesos** before being written to the database. Original input values and conversion flags are preserved in separate columns so the UI can display the data in the user's preferred units while analytics always work on a consistent base.
+    Regardless of the units entered (miles or km, gallons or liters, USD or MXN), all values are converted to **kilometers** and **Mexican pesos** before being written to the database. Original input values and conversion flags are preserved in separate columns so the UI can display data in the user's preferred units while analytics always work on a consistent base.
   </Card>
   <Card title="Environment-injected Secrets" icon="shield-halved">
     No secrets exist in the repository. `appsettings.json` ships with empty strings for `DefaultConnection` and `JwtSettings:Secret`. In development, the .NET Secret Manager fills these in. In production Docker containers, they are injected as environment variables using the double-underscore key-path convention (`ConnectionStrings__DefaultConnection`).
@@ -123,6 +126,9 @@ AutoLog/
 │       │   ├── Features/
 │       │   │   └── Auth/
 │       │   │       └── Commands/
+│       │   │           ├── LoginUserCommand.cs
+│       │   │           ├── RefreshTokenCommand.cs
+│       │   │           └── RegisterUserCommand.cs
 │       │   ├── Interfaces/
 │       │   │   ├── Repositories/
 │       │   │   │   ├── IExchangeRateRepository.cs
@@ -142,11 +148,15 @@ AutoLog/
 │       │       └── VehicleService.cs
 │       ├── AutoLog.Domain/
 │       │   ├── Entities/
+│       │   │   ├── BaseEntity.cs
+│       │   │   ├── ErrorLog.cs
 │       │   │   ├── ExchangeRate.cs
 │       │   │   ├── FuelLog.cs
+│       │   │   ├── SystemResponse.cs
 │       │   │   ├── User.cs
 │       │   │   └── Vehicle.cs
 │       │   └── Exceptions/
+│       │       └── CustomAppException.cs
 │       └── AutoLog.Infrastructure/
 │           ├── Authentication/
 │           │   └── JwtService.cs
@@ -169,15 +179,24 @@ AutoLog/
         └── app/
             ├── core/
             │   ├── guards/
+            │   │   └── auth-guard.ts
             │   ├── interceptors/
+            │   │   └── auth.interceptor.ts
             │   ├── models/
             │   ├── services/
+            │   │   ├── auth.ts
+            │   │   ├── dashboard.ts
+            │   │   ├── exchange-rate.ts
+            │   │   ├── fuel-log.ts
+            │   │   └── vehicle.ts
             │   └── shared/ui/
+            │       └── primeng-imports.ts
             ├── features/
             │   ├── auth/
             │   │   ├── login/
             │   │   └── register/
             │   ├── dashboard/
+            │   │   └── dashboard/
             │   ├── exchange-rates/
             │   │   └── exchange-rate-list/
             │   ├── fuel-logs/

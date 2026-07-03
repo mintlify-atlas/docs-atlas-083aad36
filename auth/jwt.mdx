@@ -1,5 +1,5 @@
 ---
-title: "JWT Configuration and Token Lifecycle in AutoLog"
+title: "AutoLog JWT Configuration: Claims, Secrets, and Lifetimes"
 sidebarTitle: "JWT"
 description: "Configure JWT secrets, issuer, audience, and token lifetimes. Access tokens expire in 15 minutes; refresh tokens last 7 days and rotate on use."
 ---
@@ -76,9 +76,9 @@ await userRepository.UpdateAsync(user, cancellationToken);
 return new TokenResponseDto { AccessToken = newAccessToken, RefreshToken = newRefreshToken };
 ```
 
-<Info>
+<Note>
   Refresh tokens are opaque 64-byte cryptographically random values generated with `RandomNumberGenerator.Create()` and Base64-encoded. They are never signed JWTs and carry no embedded claims.
-</Info>
+</Note>
 
 ## Token Validation Parameters
 

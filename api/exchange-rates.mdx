@@ -1,7 +1,7 @@
 ---
 title: "Exchange Rates API — Manage USD/MXN Rate Catalog"
 sidebarTitle: "Exchange Rates"
-description: "CRUD endpoints for USD/MXN exchange rates: GET /api/exchangerates, POST, PUT, DELETE, and GET by date. All require Bearer auth."
+description: "Manage the USD/MXN exchange rate catalog with GET, POST, PUT, and DELETE endpoints, plus date-based lookup via GET /api/exchangerates/date/{date}."
 ---
 
 The Exchange Rates API manages the user's catalog of USD/MXN conversion rates stored in AutoLog. Because fuel prices in border regions of Mexico are frequently quoted in US dollars, AutoLog needs an accurate exchange rate for each fill-up date to normalise costs to MXN. Users can manually maintain this catalog or pre-fill it using the live DOF lookup endpoint (`GET /api/externalrates/dof/{date}`). All five endpoints require a valid `Authorization: Bearer` token.

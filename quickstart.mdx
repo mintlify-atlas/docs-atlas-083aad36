@@ -1,7 +1,7 @@
 ---
-title: "Get Started with AutoLog in Minutes"
+title: "AutoLog Local Development and Docker Deployment Guide"
 sidebarTitle: "Quickstart"
-description: "Set up AutoLog locally using .NET, Node.js, and PostgreSQL, or pull the pre-built Docker images and start in seconds."
+description: "Set up AutoLog locally with .NET 10, Node.js v22, and PostgreSQL, or use pre-built Docker images with runtime-injected secrets to run immediately."
 ---
 
 AutoLog supports two setup paths depending on your goal. **Local Development** gives you a fully editable environment — you run the .NET API and Angular dev server side-by-side against a local PostgreSQL instance, with hot-reload and the Scalar API reference UI available in your browser. **Docker** is the fastest route to a running instance: pull the pre-built images from Docker Hub and inject your secrets as environment variables — no build step required. Choose the tab below that matches your use case.
@@ -71,7 +71,7 @@ AutoLog supports two setup paths depending on your goal. **Local Development** g
         dotnet run
         ```
 
-        The API starts on `https://localhost:5031` (or the port shown in your terminal). In Development mode, the **Scalar API Reference** UI is available at `/scalar/v1` — a fully interactive docs explorer with a DeepSpace theme.
+        The API starts on the port shown in your terminal output. In Development mode, the **Scalar API Reference** UI is available at `/scalar/v1` — a fully interactive docs explorer with a DeepSpace theme and a C# `HttpClient` code sample generator.
       </Step>
 
       <Step title="Run the Angular Frontend">
@@ -83,7 +83,7 @@ AutoLog supports two setup paths depending on your goal. **Local Development** g
         ng serve -o
         ```
 
-        The `-o` flag opens your default browser automatically. The Angular dev server proxies API calls to the backend and supports hot-module replacement for a fast feedback loop.
+        The `-o` flag opens your default browser automatically. The app is available at `http://localhost:4200`. The Angular dev server supports hot-module replacement for a fast feedback loop.
       </Step>
     </Steps>
   </Tab>
@@ -129,11 +129,13 @@ AutoLog supports two setup paths depending on your goal. **Local Development** g
           -e "API_URL=http://localhost:5030/api" \
           julioreynadev/autolog-web:latest
         ```
+
+        Once the container starts, the AutoLog UI is available at **http://localhost:5020**.
       </Step>
     </Steps>
   </Tab>
 </Tabs>
 
 <Note>
-  Regardless of the setup path you choose, the AutoLog UI is available at **http://localhost:4200** (local development) or **http://localhost:5020** (Docker). Register a new account on first launch — the registration endpoint is open and creates your user in the database immediately.
+  On first launch, register a new account using the `/register` route. The registration endpoint is open and creates your user in the database immediately. After registering, log in to receive your access and refresh tokens and begin adding vehicles and fuel logs.
 </Note>
